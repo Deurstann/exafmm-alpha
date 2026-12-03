@@ -77,7 +77,8 @@ extern "C" void fmm_partition_(int & ni, double * xi, int & nj, double * xj, dou
 // 1 package version of partition, biot, unpartion with the same order output as VFM using nioff for giving global index
 // --- begin part_fmm_biot_unpart_order ---
 extern "C" void part_fmm_biot_unpart_order_(int & ni, int & nioff, double * xi, double * ui, int & nj, double * xj, double * gj) {
-  bool printNow = MPIRANK == 0;
+  //bool printNow = MPIRANK == 0;
+  bool printNow = false;
   FMM->startTimer("Set bodies   ");
   Bodies bodies(ni);
   B_iter B=bodies.begin();

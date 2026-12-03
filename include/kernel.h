@@ -289,6 +289,8 @@ public:
   void BiotSavartM2L();                                         //!< Evaluate Biot-Savart M2L kernel
   void BiotSavartM2P();                                         //!< Evaluate Biot-Savart M2P kernel
   void BiotSavartP2P();                                         //!< Evaluate Biot-Savart P2P kernel
+  void BiotSavartP2P_FMM(); // added by HK
+  void set_wall_constants_GPU(gpureal ymin, gpureal ymax, gpureal zmin, gpureal zmax); // ★これを追加！
   void BiotSavartP2P_CPU(vect);                                 //!< Evaluate Biot-Savart P2P kernel on CPU
   void BiotSavartL2L();                                         //!< Evaluate Biot-Savart L2L kernel
   void BiotSavartL2P();                                         //!< Evaluate Biot-Savart L2P kernel
@@ -347,6 +349,18 @@ public:
       abort();                                                  //  Abort execution
     }                                                           // Endif for kernel type
   }
+
+// --- added from here
+//! Select P2P kernel for FMM
+  void selectP2P_FMM() {
+    if ( kernelName == BiotSavart ) {                   // If Biot Savart kernel
+      BiotSavartP2P_FMM();                              //  ★専用のP2P_FMMを呼ぶ！
+    } else {
+      // 他のカーネル（Laplace等）は鏡像未対応なので通常のselectP2Pにフォールバックさせる
+      selectP2P(); 
+    }
+  }
+// --- added to here
 
 //! Select P2P_CPU kernel
   void selectP2P_CPU(vect Xp) {

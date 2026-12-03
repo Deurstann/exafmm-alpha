@@ -6,6 +6,7 @@
 class Sort : public Logger {
 private:
   std::vector<int> bucket;                                      //!< Bucket for sorting
+  int max_level_seen = -1;                                      // ★最大レベルを保持する変数を追加 by HK
 
 //! Get bucket size for sorting
   template<typename T>
@@ -73,6 +74,28 @@ public:
     bigint Imin = 0;                                            // Initialize minimum index
     getBucketSize(cells,begin,end,Imin,numBucket);              // Get bucket size for sorting
     stopTimer("Sort cells   ");                                 // Stop timer
+    //if (buffer.size() < cells.size()) {
+      //---
+      // --- 最大レベルの監視と表示のロジック ---
+      // 1. 現在のセルのレベルを計算
+      bigint temp_index = cells[begin].ICELL;
+      int current_level = -1;
+      while( temp_index >= 0 ) {
+        current_level++;
+        temp_index -= (bigint(1) << 3 * current_level);
+      }
+      // 2. 過去最大を更新した場合のみ出力
+      if (current_level > max_level_seen) {
+      max_level_seen = current_level;
+      printf("\n[MAX LEVEL UPDATED] New Max Level: %d (cells.size: %zu, ICELL: %ld)\n", 
+              max_level_seen, cells.size(), (long)cells[begin].ICELL);
+      }
+      //printf("Debug: cells.size = %zu, buffer.size = %zu\n", cells.size(), buffer.size());
+      //printf("Debug: Buffer full! Current: %zu, Required: %zu, Level: %d, ICELL: %ld\n", 
+      //        buffer.size(), cells.size(), current_level, (long)cells[begin].ICELL);
+      //---
+      //buffer.resize(cells.size() * 2);                          // 足りなければその場で拡張する
+    //}
     assert( buffer.size() >= cells.size() );                    // Check sort buffer size
     sortICELL(cells,buffer,Imin,numBucket,ascend,begin,end);    // Call bucket sort for small indices
   }

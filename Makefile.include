@@ -1,18 +1,23 @@
 .SUFFIXES: .cxx .cu .f90 .o
 .PHONY: docs
 
-CUDA_INSTALL_PATH = /usr/local/cuda
+CUDA_INSTALL_PATH = /opt/cuda
+#CUDA_INSTALL_PATH = /apps/t4/rhel9/cuda_tmp/12.3.2   # TSUBAME
 
 #DEVICE  = cpu
 DEVICE  = gpu
 
-CXX     = mpicxx -g -O3 -fPIC -fopenmp -Wfatal-errors -I../include
-NVCC    = nvcc -Xcompiler "-fopenmp -O3" -use_fast_math -I../include
-FC      = mpif90 -g -O3 -fPIC -fopenmp -I../include
+#CXX     = mpicxx -g -O3 -fPIC -fopenmp -Wfatal-errors -I../include
+CXX     = mpicxx -g -O3 -fPIC -fopenmp -Wfatal-errors -mcmodel=medium -I../include
+#NVCC    = nvcc -Xcompiler "-fopenmp -O3" -use_fast_math -I../include
+NVCC    = nvcc -Xcompiler "-fopenmp -O3 -mcmodel=medium" -use_fast_math -I../include
+#old NVCC    = nvcc -arch=sm_60 -Xcompiler "-fopenmp -O3 -mcmodel=medium" -use_fast_math -I../include
+#FC      = mpif90 -g -O3 -fPIC -fopenmp -I../include
+FC      = mpif90 -g -O3 -fPIC -fopenmp -mcmodel=medium -I../include
 LFLAGS  = -D$(DEVICE) -lstdc++ -ldl -lm
 #LFLAGS	+= -lmpi_cxx
 ifeq ($(DEVICE),gpu)
-LFLAGS  += -L/apps/t4/rhel9/cuda_tmp/12.3.2/targets/x86_64-linux/lib -lcudart
+LFLAGS  += -L$(CUDA_INSTALL_PATH)/targets/x86_64-linux/lib -lcudart
 endif
 OBJECT  = ../kernel/$(DEVICE)Laplace.o ../kernel/$(DEVICE)BiotSavart.o\
 	../kernel/$(DEVICE)Stretching.o ../kernel/$(DEVICE)Gaussian.o\

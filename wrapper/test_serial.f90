@@ -1,5 +1,24 @@
 program main
   implicit none
+
+  interface
+    subroutine set_box_values_cpp(b1, b2, trans_fmm, npl, njm, xx2, ww2) bind(C, name="set_box_values_cpp")
+    !subroutine set_box_values_cpp(b1, b2, trans_fmm) bind(C, name="set_box_values_cpp")
+    !subroutine set_box_values_cpp(b1, b2) bind(C, name="set_box_values_cpp")
+      use iso_c_binding
+      real(c_double), intent(in) :: b1(3), b2(3)
+      real(c_double), intent(in) :: trans_fmm  ! スカラー値
+      integer(c_int), intent(in) :: npl, njm
+      real(c_double), intent(in) :: xx2(npl), ww2(npl)  ! nplをサイズとして指定
+    end subroutine set_box_values_cpp
+  end interface
+  real(8),dimension (3) ::  Box1,Box2
+  real(8) ::  trans_fmm_box
+  integer,allocatable,dimension(:) :: cn
+  integer ni,nj
+  integer npl,njm
+  real(8),allocatable,dimension(:) :: xx2,ww2
+
   integer i,n,images
   integer,dimension (3) :: image_dim
   integer,dimension (128) :: iseed
@@ -7,7 +26,18 @@ program main
   real(8),parameter :: pi=3.14159265358979312d0
   real(8),allocatable,dimension(:) :: x,g,u,ud
   n = 10000
-  allocate( x(3*n),g(3*n),u(3*n),ud(3*n) )
+  n = 100
+  n = 1920
+!  n = 49
+!  n = 960
+!  n = 18740
+!  n = 4998
+  ni = n
+  nj = n
+
+!  allocate( x(3*n),g(3*n),u(3*n),ud(3*n) )
+  allocate( x(6*n),g(6*n),u(6*n),ud(6*n) )
+  allocate( cn(6*n) )
   do i = 1,128
      iseed(i) = 1
   enddo
@@ -28,13 +58,71 @@ program main
      ud(3*i-1) = 0
      ud(3*i-0) = 0
   enddo
-  images = 2
+
+  open(10,file="xi_input.txt")
+  do i = 1,ni
+    !read(10,*) x(3*i-2),x(3*i-1),x(3*i)
+    read(10,*) x(3*i-2),x(3*i-1),x(3*i),cn(3*i-2),cn(3*i-1)
+  end do
+  do i = 1,ni
+    !write(20,*) x(3*i-2),x(3*i-1),x(3*i)
+    write(20,*) x(3*i-2),x(3*i-1),x(3*i),cn(3*i-2),cn(3*i-1)
+  end do
+  do i = 1,nj
+   !g=1.0
+   g(3*i-2)=dble(cn(3*i-2))
+   g(3*i-1)=dble(cn(3*i-1))
+   g(3*i)=1.0d0
+  end do
+
+  ! 値をセットするタイミングで呼び出す
+  !Box1(1)=0.00628
+  Box1(1)=0.0015
+  Box1(2)=0.0005
+  Box1(3)=0.0005
+  Box2(1)=Box1(1)*2.0
+  Box2(2)=Box1(2)*2.0
+  Box2(3)=Box1(3)*2.0
+  trans_fmm_box = pi/Box1(1) 
+  !trans_fmm_box = 3.14159/Box1(1) 
+
+  njm = 9
+  npl = 8
+  allocate( xx2(npl),ww2(npl) )
+  xx2(1) = -0.96028985647228249
+  xx2(2) = -0.79666647739676466
+  xx2(3) = -0.52553240990292349
+  xx2(4) = -0.18343464251973923
+  xx2(5) =  0.18343464251973923
+  xx2(6) =  0.52553240990292349
+  xx2(7) =  0.79666647739676466
+  xx2(8) =  0.96028985647228249
+
+  ww2(1) =  0.10122853635344867
+  ww2(2) =  0.22238103446972909
+  ww2(3) =  0.31370664588399411
+  ww2(4) =  0.36268378337504503
+  ww2(5) =  0.36268378337504503
+  ww2(6) =  0.31370664588399411
+  ww2(7) =  0.22238103446972909
+  ww2(8) =  0.10122853635344867
+
+  !call set_box_values_cpp(Box1, Box2)
+  !call set_box_values_cpp(value%Box1, value%Box2)
+  !call set_box_values_cpp(Box1, Box2, trans_fmm_box)
+  call set_box_values_cpp(Box1, Box2, trans_fmm_box, npl, njm, xx2, ww2)
+
+  images = 1
   image_dim(1) = 1
   image_dim(2) = 0
   image_dim(3) = 0
   call fmm_init(images,image_dim)
   call fmm_biot_savart(n,x,g,u)
   call direct_biot_savart(n,x,g,ud)
+
+  u  = u  * trans_fmm_box
+  ud = ud * trans_fmm_box
+
   diff = 0
   norm = 0
   do i = 1,n
@@ -46,6 +134,23 @@ program main
      norm = norm + ud(3*i-0) ** 2
   enddo
   print '(a,es12.5)',"error         :",sqrt(diff/norm)
+  !print '(a,2es12.5)',"diff, norm   :",diff,norm
+
+   do i=1, ni
+     !write(30,*) u(3*i-2),u(3*i-1),u(3*i)
+     !write(40,*) ud(3*i-2),ud(3*i-1),ud(3*i)
+     write(30,*) x(3*i-2),x(3*i-1),x(3*i),u(3*i-2),u(3*i-1),u(3*i)
+     write(40,*) x(3*i-2),x(3*i-1),x(3*i),ud(3*i-2),ud(3*i-1),ud(3*i)
+   end do
+
+!   x = x / (2.0*3.1415/0.001)
+ni=1
+   do i=1, ni
+     print '(a,i3,6es13.5)',"i, xi, ui :", i,x(3*i-2),x(3*i-1),x(3*i),u(3*i-2),u(3*i-1),u(3*i)
+     print '(a,i3,6es13.5)',"i, xi, ud :", i,x(3*i-2),x(3*i-1),x(3*i),ud(3*i-2),ud(3*i-1),ud(3*i)
+     write(*,*)
+   end do
+
   call fmm_finalize()
   deallocate( x,g,u,ud )
 end program main

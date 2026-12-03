@@ -2,4 +2,11 @@
 *.dat
 *.o
 *.out
+*.txt
 TAGS
+fort.*
+out*.txt
+err*.txt
+wrapper.o[0-9]*
+libfmm.a-*
+submit.sh

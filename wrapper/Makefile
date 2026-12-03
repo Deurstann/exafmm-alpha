@@ -36,7 +36,8 @@ lib_parallel: parallel_wrapper.o $(OBJECT)
 test_parallel: test_parallel.o
 	make lib_parallel
 	$(FC) $? -L. -lfmm $(LFLAGS)
-	mpirun -np 2 ./a.out
+#	mpirun -np 2 ./a.out
+#	mpirun -np 1 ./a.out > out.txt
 
 lib_parallel_ij: parallel_wrapper_ij.o $(OBJECT)
 	rm -f libfmm.a
@@ -46,7 +47,9 @@ lib_parallel_ij: parallel_wrapper_ij.o $(OBJECT)
 test_parallel_ij: test_parallel_ij.o
 	make lib_parallel_ij
 	$(FC) $? -L. -lfmm $(LFLAGS)
-	mpirun -np 2 ./a.out
+#	mpirun -np 2 ./a.out
+#	mpirun -np 1 ./a.out
+#	mpirun -np 2 ./a.out > out.txt
 
 clean:
 	make -C .. clean

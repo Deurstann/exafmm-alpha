@@ -118,6 +118,12 @@ public:
 //! Destructor
   ~Evaluator() {}
 
+// -- added by HK from here
+  int global_numBodies; // 全ボディ数
+  std::vector<std::vector<double>> ss; // 全座標参照用 [global_numBodies][3]
+  std::vector<std::vector<int>> cn;    // 全接続情報参照用 [global_numBodies][2]
+// -- added by HK to here
+
 //! Set kernel name
   void setKernel(std::string name) {
     if( name == "Laplace" ) {                                   //  If Laplace
@@ -283,6 +289,7 @@ public:
     }                                                           // Endif for kernel type
   }
 
+  void setSourceBody8pMirror();                                         //!< Set source buffer for bodies added by HK
   void setSourceBody();                                         //!< Set source buffer for bodies
   void setSourceCell(bool isM);                                 //!< Set source buffer for cells
   void setTargetBody(Lists lists, Maps flags);                  //!< Set target buffer for bodies

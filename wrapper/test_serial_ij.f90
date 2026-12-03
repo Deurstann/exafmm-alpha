@@ -35,7 +35,7 @@ program main
      ud(3*i-1) = 0
      ud(3*i-0) = 0
   enddo
-  images = 2
+  images = 1
   image_dim(1) = 1
   image_dim(2) = 0
   image_dim(3) = 0

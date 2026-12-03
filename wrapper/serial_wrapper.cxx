@@ -35,6 +35,24 @@ extern "C" void fmm_biot_savart_(int & numBodies, double * x, double * g, double
   }
   FMM->stopTimer("Set bodies   ",printNow);
 
+// --- added by HK from here
+// ★ 追加: 全ボディ数と参照テーブルの初期化
+  FMM->global_numBodies = numBodies;
+  FMM->ss.assign(numBodies, std::vector<double>(3));
+  FMM->cn.assign(numBodies, std::vector<int>(2));
+
+  B = bodies.begin();
+  for (int b=0; b<numBodies; b++, B++) {
+    // 座標のコピー
+    FMM->ss[b][0] = B->X[0];
+    FMM->ss[b][1] = B->X[1];
+    FMM->ss[b][2] = B->X[2];
+    // 接続情報のコピー (SRC[0], SRC[1] に入っていると仮定)
+    FMM->cn[b][0] = (int)B->SRC[0];
+    FMM->cn[b][1] = (int)B->SRC[1];
+  }
+// --- added by HK to here
+
   FMM->startTimer("Set domain   ");
   FMM->setDomain(bodies);
   FMM->stopTimer("Set domain   ",printNow);
@@ -75,6 +93,28 @@ extern "C" void direct_biot_savart_(int & numBodies, double * x, double * g, dou
     B->TRG = 0;
   }
   FMM->stopTimer("Set bodies   ",printNow);
+
+// --- added by HK from here
+// ★ 追加: 全ボディ数と参照テーブルの初期化
+  FMM->global_numBodies = numBodies;
+  FMM->ss.assign(numBodies, std::vector<double>(3));
+  FMM->cn.assign(numBodies, std::vector<int>(2));
+
+  B = bodies.begin();
+  for (int b=0; b<numBodies; b++, B++) {
+    // 座標のコピー
+    FMM->ss[b][0] = B->X[0];
+    FMM->ss[b][1] = B->X[1];
+    FMM->ss[b][2] = B->X[2];
+    // 接続情報のコピー (SRC[0], SRC[1] に入っていると仮定)
+    FMM->cn[b][0] = (int)B->SRC[0];
+    FMM->cn[b][1] = (int)B->SRC[1];
+  }
+// --- added by HK to here
+
+  FMM->startTimer("Set domain   ");
+  FMM->setDomain(bodies);
+  FMM->stopTimer("Set domain   ",printNow);
 
   FMM->startTimer("Direct sum   ");
   Bodies jbodies = bodies;
