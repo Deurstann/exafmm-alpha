@@ -1,170 +1,193 @@
-void Evaluator::testMACP2P(C_iter Ci, C_iter Cj) {              // Test multipole acceptance criteria for P2P kernel
-  BI0 = Ci->LEAF;                                               // Set target bodies begin iterator
-  BIN = Ci->LEAF + Ci->NLEAF;                                   // Set target bodies end iterator
-  BJ0 = Cj->LEAF;                                               // Set source bodies begin iterator
-  BJN = Cj->LEAF + Cj->NLEAF;                                   // Set source bodies end iterator
-  vect Xp = Xperiodic;                                          // Define coordinate offset vector
-  selectP2P_CPU(Xp);                                            // Select P2P_CPU kernel
-  NP2P++;                                                       // Count P2P kernel execution
+void Evaluator::testMACP2P(
+    C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for P2P kernel
+  BI0 = Ci->LEAF;           // Set target bodies begin iterator
+  BIN = Ci->LEAF + Ci->NLEAF; // Set target bodies end iterator
+  BJ0 = Cj->LEAF;             // Set source bodies begin iterator
+  BJN = Cj->LEAF + Cj->NLEAF; // Set source bodies end iterator
+  vect Xp = Xperiodic;        // Define coordinate offset vector
+  selectP2P_CPU(Xp);          // Select P2P_CPU kernel
+  NP2P++;                     // Count P2P kernel execution
 }
 
-void Evaluator::testMACM2L(C_iter Ci, C_iter Cj) {              // Test multipole acceptance criteria for M2L kernel
-  vect dist = Ci->X - Cj->X - Xperiodic;                        // Distance vector between cells
-  real R = std::sqrt(norm(dist));                               // Distance between cells
-  if( Ci->R + Cj->R > THETA*R ) {                               // If cell is too large
-    Pair pair(Ci,Cj);                                           //  Form pair of interacting cells
-    pairs.push(pair);                                           //  Push interacting pair into stack
-  } else {                                                      // If cell is small enough
-    CI = Ci;                                                    //  Set global target iterator
-    CJ = Cj;                                                    //  Set global source iterator
-    selectM2L();                                                //  Select M2L kernel
-    NM2L++;                                                     //  Count M2L kernel execution
-  }                                                             // Endif for interaction
+void Evaluator::testMACM2L(
+    C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for M2L kernel
+  vect dist = Ci->X - Cj->X - Xperiodic; // Distance vector between cells
+  real R = std::sqrt(norm(dist));        // Distance between cells
+  if (Ci->R + Cj->R > THETA * R) {       // If cell is too large
+    Pair pair(Ci, Cj);                   //  Form pair of interacting cells
+    pairs.push(pair);                    //  Push interacting pair into stack
+  } else {                               // If cell is small enough
+    CI = Ci;                             //  Set global target iterator
+    CJ = Cj;                             //  Set global source iterator
+    selectM2L();                         //  Select M2L kernel
+    NM2L++;                              //  Count M2L kernel execution
+  } // Endif for interaction
 }
 
-void Evaluator::testMACM2P(C_iter Ci, C_iter Cj) {              // Test multipole acceptance criteria for M2P kernel
-  vect dist = Ci->X - Cj->X - Xperiodic;                        // Distance vector between cells
-  real R = std::sqrt(norm(dist));                               // Distance between cells
-  if( Ci->NCHILD != 0 || Ci->R + Cj->R > THETA*R ) {            // If target is not twig or cell is too large
-    Pair pair(Ci,Cj);                                           //  Form pair of interacting cells
-    pairs.push(pair);                                           //  Push interacting pair into stack
-  } else {                                                      // If target is twig and cell is small enough
-    CI = Ci;                                                    //  Set global target iterator
-    CJ = Cj;                                                    //  Set global source iterator
-    selectM2P();                                                //  Select M2P kernel
-    NM2P++;                                                     //  Count M2P kernel execution
-  }                                                             // Endif for interaction
+void Evaluator::testMACM2P(
+    C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for M2P kernel
+  vect dist = Ci->X - Cj->X - Xperiodic; // Distance vector between cells
+  real R = std::sqrt(norm(dist));        // Distance between cells
+  if (Ci->NCHILD != 0 ||
+      Ci->R + Cj->R > THETA * R) { // If target is not twig or cell is too large
+    Pair pair(Ci, Cj);             //  Form pair of interacting cells
+    pairs.push(pair);              //  Push interacting pair into stack
+  } else {                         // If target is twig and cell is small enough
+    CI = Ci;                       //  Set global target iterator
+    CJ = Cj;                       //  Set global source iterator
+    selectM2P();                   //  Select M2P kernel
+    NM2P++;                        //  Count M2P kernel execution
+  } // Endif for interaction
 }
 
-void Evaluator::timeKernels() {                                 // Time all kernels for auto-tuning
-  Bodies ibodies(1000), jbodies(1000);                          // Artificial bodies
-  for( B_iter Bi=ibodies.begin(),Bj=jbodies.begin(); Bi!=ibodies.end(); ++Bi, ++Bj ) {// Loop over artificial bodies
-    Bi->X = 0;                                                  //  Set coordinates of target body
-    Bj->X = 1;                                                  //  Set coordinates of source body
-  }                                                             // End loop over artificial bodies
-  Cells cells;                                                  // Artificial cells
-  cells.resize(2);                                              // Two artificial cells
-  C_iter Ci = cells.begin(), Cj = cells.begin()+1;              // Artificial target & source cell
-  Ci->X = 0;                                                    // Set coordinates of target cell
-  Ci->NLEAF = 10;                                               // Number of leafs in target cell
-  Ci->LEAF = ibodies.begin();                                   // Leaf iterator in target cell
-  Cj->X = 1;                                                    // Set coordinates of source cell
-  Cj->NLEAF = 1000;                                             // Number of leafs in source cell
-  Cj->LEAF = jbodies.begin();                                   // Leaf iterator in source cell
-  BI0 = Ci->LEAF;                                               // Set target bodies begin iterator
-  BIN = Ci->LEAF + Ci->NLEAF;                                   // Set target bodies end iterator
-  BJ0 = Cj->LEAF;                                               // Set source bodies begin iterator
-  BJN = Cj->LEAF + Cj->NLEAF;                                   // Set source bodies end iterator
-  vect Xp = 0;                                                  // Define coordinate offset vector
-  startTimer("P2P kernel   ");                                  // Start timer
-  for( int i=0; i!=1; ++i ) selectP2P_CPU(Xp);                  // Select P2P_CPU kernel
-  timeP2P = stopTimer("P2P kernel   ") / 10000;                 // Stop timer
-  CI = Ci;                                                      // Set global target cell iterator
-  CJ = Cj;                                                      // Set global source cell iterator
-  startTimer("M2L kernel   ");                                  // Start timer
-  for( int i=0; i!=1000; ++i ) selectM2L();                     // Select M2L kernel
-  timeM2L = stopTimer("M2L kernel   ") / 1000;                  // Stop timer
-  startTimer("M2P kernel   ");                                  // Start timer
-  for( int i=0; i!=100; ++i ) selectM2P();                      // Select M2P kernel
-  timeM2P = stopTimer("M2P kernel   ") / 1000;                  // Stop timer
+void Evaluator::timeKernels() {        // Time all kernels for auto-tuning
+  Bodies ibodies(1000), jbodies(1000); // Artificial bodies
+  for (B_iter Bi = ibodies.begin(), Bj = jbodies.begin(); Bi != ibodies.end();
+       ++Bi, ++Bj) { // Loop over artificial bodies
+    Bi->X = 0;       //  Set coordinates of target body
+    Bj->X = 1;       //  Set coordinates of source body
+  } // End loop over artificial bodies
+  Cells cells;     // Artificial cells
+  cells.resize(2); // Two artificial cells
+  C_iter Ci = cells.begin(),
+         Cj = cells.begin() + 1; // Artificial target & source cell
+  Ci->X = 0;                     // Set coordinates of target cell
+  Ci->NLEAF = 10;                // Number of leafs in target cell
+  Ci->LEAF = ibodies.begin();    // Leaf iterator in target cell
+  Cj->X = 1;                     // Set coordinates of source cell
+  Cj->NLEAF = 1000;              // Number of leafs in source cell
+  Cj->LEAF = jbodies.begin();    // Leaf iterator in source cell
+  BI0 = Ci->LEAF;                // Set target bodies begin iterator
+  BIN = Ci->LEAF + Ci->NLEAF;    // Set target bodies end iterator
+  BJ0 = Cj->LEAF;                // Set source bodies begin iterator
+  BJN = Cj->LEAF + Cj->NLEAF;    // Set source bodies end iterator
+  vect Xp = 0;                   // Define coordinate offset vector
+  startTimer("P2P kernel   ");   // Start timer
+  for (int i = 0; i != 1; ++i)
+    selectP2P_CPU(Xp);                          // Select P2P_CPU kernel
+  timeP2P = stopTimer("P2P kernel   ") / 10000; // Stop timer
+  CI = Ci;                     // Set global target cell iterator
+  CJ = Cj;                     // Set global source cell iterator
+  startTimer("M2L kernel   "); // Start timer
+  for (int i = 0; i != 1000; ++i)
+    selectM2L();                               // Select M2L kernel
+  timeM2L = stopTimer("M2L kernel   ") / 1000; // Stop timer
+  startTimer("M2P kernel   ");                 // Start timer
+  for (int i = 0; i != 100; ++i)
+    selectM2P();                               // Select M2P kernel
+  timeM2P = stopTimer("M2P kernel   ") / 1000; // Stop timer
 }
 
-void Evaluator::traversePeriodic(Cells &cells, Cells &jcells, int method) {// Traverse tree for periodic cells
-  Xperiodic = 0;                                                // Set periodic coordinate offset
-  int numNeighbors = 1;                                         // Number of neighbors
-  for (int d=0; d<3; d++)                                       // Loop over dimensions
-    numNeighbors *= IMAGEDIM[d] == 0 ? 1 : 3;                   //  Multiply by 3 for each dimension
-  numNeighbors--;                                               // Subtract self
-  C_iter Cj = jcells.end()-1;                                   // Initialize iterator for periodic source cell
-  for( int level=0; level<IMAGES-1; ++level ) {                 // Loop over sublevels of tree
-    for( int I=0; I!=numNeighbors; ++I, --Cj ) {                //  Loop over periodic images (exclude center)
-      switch (method) {                                         //   Switch between method
-      case 0 :                                                  //   0 : treecode
-        for( C_iter Ci=cells.begin(); Ci!=cells.end(); ++Ci ) { //   Loop over cells
-          if( Ci->NCHILD == 0 ) {                               //     If cell is twig
-            CI = Ci;                                            //      Set global target iterator
-            CJ = Cj;                                            //      Set global source iterator
-            selectM2P();                                        //      Select M2P kernel
-          }                                                     //     Endif for twig
-        }                                                       //    End loop over cells
-        break;                                                  //    Terminate this case
-      case 1 :                                                  //   1 : FMM
-      case 2 :                                                  //   2 : hybrid
-        CI = cells.end() - 1;                                   //    Set root cell as target iterator
-        CJ = Cj;                                                //    Set global source iterator
-        selectM2L();                                            //    Select M2P kernel
-        break;                                                  //    Terminate this case
-      }                                                         //   End switch between methods
-    }                                                           //  End loop over x periodic direction
-  }                                                             // End loop over sublevels of tree
+void Evaluator::traversePeriodic(
+    Cells &cells, Cells &jcells,
+    int method) {             // Traverse tree for periodic cells
+  Xperiodic = 0;              // Set periodic coordinate offset
+  int numNeighbors = 1;       // Number of neighbors
+  for (int d = 0; d < 3; d++) // Loop over dimensions
+    numNeighbors *=
+        IMAGEDIM[d] == 0 ? 1 : 3; //  Multiply by 3 for each dimension
+  numNeighbors--;                 // Subtract self
+  C_iter Cj = jcells.end() - 1; // Initialize iterator for periodic source cell
+  for (int level = 0; level < IMAGES - 1;
+       ++level) { // Loop over sublevels of tree
+    for (int I = 0; I != numNeighbors;
+         ++I, --Cj) {   //  Loop over periodic images (exclude center)
+      switch (method) { //   Switch between method
+      case 0:           //   0 : treecode
+        for (C_iter Ci = cells.begin(); Ci != cells.end();
+             ++Ci) {             //   Loop over cells
+          if (Ci->NCHILD == 0) { //     If cell is twig
+            CI = Ci;             //      Set global target iterator
+            CJ = Cj;             //      Set global source iterator
+            selectM2P();         //      Select M2P kernel
+          } //     Endif for twig
+        } //    End loop over cells
+        break;                //    Terminate this case
+      case 1:                 //   1 : FMM
+      case 2:                 //   2 : hybrid
+        CI = cells.end() - 1; //    Set root cell as target iterator
+        CJ = Cj;              //    Set global source iterator
+        selectM2L();          //    Select M2P kernel
+        break;                //    Terminate this case
+      } //   End switch between methods
+    } //  End loop over x periodic direction
+  } // End loop over sublevels of tree
 }
 
-void Evaluator::evalP2P(Bodies &ibodies, Bodies &jbodies, bool onCPU) {// Evaluate P2P
-  BI0 = ibodies.begin();                                        // Set target bodies begin iterator
-  BIN = ibodies.end();                                          // Set target bodies end iterator
-  BJ0 = jbodies.begin();                                        // Set source bodies begin iterator
-  BJN = jbodies.end();                                          // Set source bodies end iterator
-  int range = (pow(3,IMAGES) - 1) / 2;                          // Compute periodic range
-  int xrange = range * IMAGEDIM[0];                             // Periodic range in x dimension
-  int yrange = range * IMAGEDIM[1];                             // Periodic range in y dimension
-  int zrange = range * IMAGEDIM[2];                             // Periodic range in z dimension
+void Evaluator::evalP2P(Bodies &ibodies, Bodies &jbodies,
+                        bool onCPU) {   // Evaluate P2P
+  BI0 = ibodies.begin();                // Set target bodies begin iterator
+  BIN = ibodies.end();                  // Set target bodies end iterator
+  BJ0 = jbodies.begin();                // Set source bodies begin iterator
+  BJN = jbodies.end();                  // Set source bodies end iterator
+  int range = (pow(3, IMAGES) - 1) / 2; // Compute periodic range
+  int xrange = range * IMAGEDIM[0];     // Periodic range in x dimension
+  int yrange = range * IMAGEDIM[1];     // Periodic range in y dimension
+  int zrange = range * IMAGEDIM[2];     // Periodic range in z dimension
 #pragma omp parallel for collapse(3)
-  for( int ix=-xrange; ix<=xrange; ++ix ) {                     // Loop over x periodic direction
-    for( int iy=-yrange; iy<=yrange; ++iy ) {                   //  Loop over y periodic direction
-      for( int iz=-zrange; iz<=zrange; ++iz ) {                 //   Loop over z periodic direction
-	vect Xp;                                                //    Define coordinate offset vector
-        Xp[0] = ix * 2 * R0;                                    //    Coordinate offset for x periodic direction
-        Xp[1] = iy * 2 * R0;                                    //    Coordinate offset for y periodic direction
-        Xp[2] = iz * 2 * R0;                                    //    Coordinate offset for z periodic direction
-        selectP2P_CPU(Xp);                                      //    Select P2P_CPU kernel
-      }                                                         //   End loop over x periodic direction
-    }                                                           //  End loop over y periodic direction
-  }                                                             // End loop over z periodic direction
+  for (int ix = -xrange; ix <= xrange; ++ix) { // Loop over x periodic direction
+    for (int iy = -yrange; iy <= yrange;
+         ++iy) { //  Loop over y periodic direction
+      for (int iz = -zrange; iz <= zrange;
+           ++iz) {           //   Loop over z periodic direction
+        vect Xp;             //    Define coordinate offset vector
+        Xp[0] = ix * 2 * R0; //    Coordinate offset for x periodic direction
+        Xp[1] = iy * 2 * R0; //    Coordinate offset for y periodic direction
+        Xp[2] = iz * 2 * R0; //    Coordinate offset for z periodic direction
+        selectP2P_CPU(Xp);   //    Select P2P_CPU kernel
+      } //   End loop over x periodic direction
+    } //  End loop over y periodic direction
+  } // End loop over z periodic direction
 }
 
-void Evaluator::evalP2M(Cells &cells) {                         // Evaluate P2M
-  startTimer("evalP2M      ");                                  // Start timer
-  for( CI=cells.begin(); CI!=cells.end(); ++CI ) {              // Loop over cells
-    CI->M = CI->L = 0;                                          //  Initialize multipole & local coefficients
-    if( CI->NCHILD == 0 ) {                                     //  If cell is a twig
-      selectP2M();                                              //   Select P2M kernel
-    }                                                           //  Endif for twig
-  }                                                             // End loop over cells
-  stopTimer("evalP2M      ");                                   // Stop timer
+void Evaluator::evalP2M(Cells &cells) {               // Evaluate P2M
+  startTimer("evalP2M      ");                        // Start timer
+  for (CI = cells.begin(); CI != cells.end(); ++CI) { // Loop over cells
+    CI->M = CI->L = 0;     //  Initialize multipole & local coefficients
+    if (CI->NCHILD == 0) { //  If cell is a twig
+      selectP2M();         //   Select P2M kernel
+    } //  Endif for twig
+  } // End loop over cells
+  stopTimer("evalP2M      "); // Stop timer
 }
 
-void Evaluator::evalM2M(Cells &cells) {                         // Evaluate M2M
-  startTimer("evalM2M      ");                                  // Start timer
-  CJ0 = cells.begin();                                          // Set begin iterator
-  for( CJ=cells.begin(); CJ!=cells.end()-1; ++CJ ) {            // Loop over cells bottomup (except root cell)
-    CI = CJ0 + CJ->PARENT;                                      //  Set target cell iterator
-    selectM2M_CPU();                                            //  Select M2M_CPU kernel
-  }                                                             // End loop over cells
-  stopTimer("evalM2M      ");                                   // Stop timer
+void Evaluator::evalM2M(Cells &cells) { // Evaluate M2M
+  startTimer("evalM2M      ");          // Start timer
+  CJ0 = cells.begin();                  // Set begin iterator
+  for (CJ = cells.begin(); CJ != cells.end() - 1;
+       ++CJ) {             // Loop over cells bottomup (except root cell)
+    CI = CJ0 + CJ->PARENT; //  Set target cell iterator
+    selectM2M_CPU();       //  Select M2M_CPU kernel
+  } // End loop over cells
+  stopTimer("evalM2M      "); // Stop timer
 }
 
-void Evaluator::evalM2L(Cells &cells, bool kernel) {}           // Evaluate M2L (unused function)
+void Evaluator::evalM2L(Cells &cells, bool kernel) {
+} // Evaluate M2L (unused function)
 
-void Evaluator::evalM2P(Cells &cells, bool kernel) {}           // Evaluate M2P (unused function)
+void Evaluator::evalM2P(Cells &cells, bool kernel) {
+} // Evaluate M2P (unused function)
 
-void Evaluator::evalP2P(Cells &cells, bool kernel) {}           // Evaluate P2P (unused function)
+void Evaluator::evalP2P(Cells &cells, bool kernel) {
+} // Evaluate P2P (unused function)
 
-void Evaluator::evalL2L(Cells &cells) {                         // Evaluate L2L
-  startTimer("evalL2L      ");                                  // Start timer
-  CI0 = cells.begin();                                          // Set begin iterator
-  for( CI=cells.end()-2; CI!=cells.begin()-1; --CI ) {          // Loop over cells topdown (except root cell)
-    CJ = CI0 + CI->PARENT;                                      //  Set source cell iterator
-    selectL2L();                                                //  Select L2L kernel
-  }                                                             // End loop over cells topdown
-  stopTimer("evalL2L      ");                                   // Stop timer
+void Evaluator::evalL2L(Cells &cells) { // Evaluate L2L
+  startTimer("evalL2L      ");          // Start timer
+  CI0 = cells.begin();                  // Set begin iterator
+  for (CI = cells.end() - 2; CI != cells.begin() - 1;
+       --CI) {             // Loop over cells topdown (except root cell)
+    CJ = CI0 + CI->PARENT; //  Set source cell iterator
+    selectL2L();           //  Select L2L kernel
+  } // End loop over cells topdown
+  stopTimer("evalL2L      "); // Stop timer
 }
 
-void Evaluator::evalL2P(Cells &cells) {                         // Evaluate L2P
-  startTimer("evalL2P      ");                                  // Start timer
-  for( CI=cells.begin(); CI!=cells.end(); ++CI ) {              // Loop over cells
-    if( CI->NCHILD == 0 ) {                                     //  If cell is a twig
-      selectL2P();                                              //   Select L2P kernel
-    }                                                           //  Endif for twig
-  }                                                             // End loop over cells topdown
-  stopTimer("evalL2P      ");                                   // Stop timer
+void Evaluator::evalL2P(Cells &cells) {               // Evaluate L2P
+  startTimer("evalL2P      ");                        // Start timer
+  for (CI = cells.begin(); CI != cells.end(); ++CI) { // Loop over cells
+    if (CI->NCHILD == 0) {                            //  If cell is a twig
+      selectL2P();                                    //   Select L2P kernel
+    } //  Endif for twig
+  } // End loop over cells topdown
+  stopTimer("evalL2P      "); // Stop timer
 }

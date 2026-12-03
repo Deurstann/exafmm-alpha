@@ -1,4 +1,5 @@
 #include "kernel.h"
+
 #include "gaussian.h"
 
 void Kernel::GaussianInit() {}

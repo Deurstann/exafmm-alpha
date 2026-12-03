@@ -694,11 +694,14 @@ static real minMirrorDistance(C_iter Ci, C_iter Cj, const vect &Xperiodic) {
   for (int my = 0; my < 3; ++my) {
     for (int mz = 0; mz < 3; ++mz) {
       vect Xj = Cj->X;
-      if (my != 0) Xj[1] = sgn[my] * Xj[1] + 2 * walls[0][my - 1];
-      if (mz != 0) Xj[2] = sgn[mz] * Xj[2] + 2 * walls[1][mz - 1];
+      if (my != 0)
+        Xj[1] = sgn[my] * Xj[1] + 2 * walls[0][my - 1];
+      if (mz != 0)
+        Xj[2] = sgn[mz] * Xj[2] + 2 * walls[1][mz - 1];
       vect dist = Ci->X - Xj - Xperiodic;
       real R = std::sqrt(norm(dist));
-      if (Rmin < 0 || R < Rmin) Rmin = R;
+      if (Rmin < 0 || R < Rmin)
+        Rmin = R;
     }
   }
   return Rmin;
@@ -706,11 +709,12 @@ static real minMirrorDistance(C_iter Ci, C_iter Cj, const vect &Xperiodic) {
 
 void Evaluator::testMACM2L(
     C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for M2L kernel
-  real R = minMirrorDistance(Ci, Cj, Xperiodic); // Distance to closest mirror copy
-  if (Ci->R + Cj->R > THETA * R) {       // If cell is too large
-    Pair pair(Ci, Cj);                   //  Form pair of interacting cells
-    pairs.push(pair);                    //  Push interacting pair into stack
-  } else {                               // If cell is small enough
+  real R =
+      minMirrorDistance(Ci, Cj, Xperiodic); // Distance to closest mirror copy
+  if (Ci->R + Cj->R > THETA * R) {          // If cell is too large
+    Pair pair(Ci, Cj);                      //  Form pair of interacting cells
+    pairs.push(pair);                       //  Push interacting pair into stack
+  } else {                                  // If cell is small enough
     listM2L[Ci - CI0].push_back(
         Cj); //  Push source cell into M2L interaction list
     flagM2L[Ci - CI0][Cj] |= Iperiodic; //  Flip bit of periodic image flag
@@ -1173,7 +1177,7 @@ void Evaluator::evalM2L(Cells &cells, bool kernel) { // Evaluate M2L
   // The M2L kernels read fmm_walls to place the mirror cells: upload them here,
   // since evalM2L runs before evalP2P in downward().
   setWallConstants();
-  CI0 = cells.begin();                               // Set begin iterator
+  CI0 = cells.begin();                     // Set begin iterator
   const int numCell = MAXCELL / NCOEF / 2; // Number of cells per icall
   int numIcall = int(cells.size() - 1) / numCell + 1; // Number of icall loops
   int ioffset = 0 * kernel; // Initialzie offset for icall loops
