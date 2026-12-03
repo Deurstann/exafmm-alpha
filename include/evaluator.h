@@ -297,6 +297,7 @@ public:
   void getTargetBody(Lists &lists);                             //!< Get body values from target buffer
   void getTargetCell(Lists &lists, bool isM);                   //!< Get cell values from target buffer
   void clearBuffers();                                          //!< Clear GPU buffers
+  void setWallConstants();                                      //!< Send wall positions to GPU (fmm_walls)
 
   void testMACP2P(C_iter Ci, C_iter Cj);                        //!< Test multipole acceptance criteria for P2P kernel
   void testMACM2L(C_iter Ci, C_iter Cj);                        //!< Test multipole acceptance criteria for M2L kernel

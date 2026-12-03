@@ -663,10 +663,50 @@ void Evaluator::testMACP2P(
   NP2P++;                             // Count P2P kernel execution
 }
 
+// Wall positions in the FMM frame (coordinates multiplied by trans_fmm_box):
+// {Ymin, Ymax, Zmin, Zmax}.
+static void wallPositions(real w[4]) {
+  w[0] = -global_value.Box1[1] * global_trans_fmm_box;
+  w[1] = global_value.Box1[1] * global_trans_fmm_box;
+  w[2] = -global_value.Box1[2] * global_trans_fmm_box;
+  w[3] = global_value.Box1[2] * global_trans_fmm_box;
+}
+
+// Uploads the wall positions to GPU constant memory (fmm_walls), which the M2L
+// and P2P kernels read to place the mirror images.
+void Evaluator::setWallConstants() {
+  real w[4];
+  wallPositions(w);
+  set_wall_constants_GPU(w[0], w[1], w[2], w[3]);
+}
+
+// Minimum distance between the target cell Ci and the source cell Cj or any of
+// its 8 mirror images (y and z walls, same positions as fmm_walls on the GPU).
+// The M2L kernel applies all 9 copies, so the MAC must hold for each of them.
+// A cell whose center lies outside the duct (the tree is cubic, the duct is
+// not) has a mirror image closer than the original cell.
+static real minMirrorDistance(C_iter Ci, C_iter Cj, const vect &Xperiodic) {
+  real w[4];
+  wallPositions(w);
+  const real walls[2][2] = {{w[0], w[1]}, {w[2], w[3]}};
+  const real sgn[3] = {1, -1, -1};
+  real Rmin = -1;
+  for (int my = 0; my < 3; ++my) {
+    for (int mz = 0; mz < 3; ++mz) {
+      vect Xj = Cj->X;
+      if (my != 0) Xj[1] = sgn[my] * Xj[1] + 2 * walls[0][my - 1];
+      if (mz != 0) Xj[2] = sgn[mz] * Xj[2] + 2 * walls[1][mz - 1];
+      vect dist = Ci->X - Xj - Xperiodic;
+      real R = std::sqrt(norm(dist));
+      if (Rmin < 0 || R < Rmin) Rmin = R;
+    }
+  }
+  return Rmin;
+}
+
 void Evaluator::testMACM2L(
     C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for M2L kernel
-  vect dist = Ci->X - Cj->X - Xperiodic; // Distance vector between cells
-  real R = std::sqrt(norm(dist));        // Distance between cells
+  real R = minMirrorDistance(Ci, Cj, Xperiodic); // Distance to closest mirror copy
   if (Ci->R + Cj->R > THETA * R) {       // If cell is too large
     Pair pair(Ci, Cj);                   //  Form pair of interacting cells
     pairs.push(pair);                    //  Push interacting pair into stack
@@ -1130,6 +1170,9 @@ void Evaluator::evalM2M(Cells &cells) {    // Evaluate M2M
 }
 
 void Evaluator::evalM2L(Cells &cells, bool kernel) { // Evaluate M2L
+  // The M2L kernels read fmm_walls to place the mirror cells: upload them here,
+  // since evalM2L runs before evalP2P in downward().
+  setWallConstants();
   CI0 = cells.begin();                               // Set begin iterator
   const int numCell = MAXCELL / NCOEF / 2; // Number of cells per icall
   int numIcall = int(cells.size() - 1) / numCell + 1; // Number of icall loops
@@ -1215,13 +1258,7 @@ void Evaluator::evalP2P(Cells &cells, bool kernel) { // Evaluate P2P
     // ★ ここから追加：FMM座標系における壁の座標 ★
     // 例：元の物理領域が 0 < y < 2Ly で、FMMの箱の中心にシフトされているなら
     // Ymin = -Ly * trans_fmm_box; のような値になります。
-    double Ymin_value = -global_value.Box1[1] * global_trans_fmm_box;
-    double Ymax_value = global_value.Box1[1] * global_trans_fmm_box;
-    double Zmin_value = -global_value.Box1[2] * global_trans_fmm_box;
-    double Zmax_value = global_value.Box1[2] * global_trans_fmm_box;
-
-    // ★新設した関数で、GPUへ壁の座標を強制転送！★
-    set_wall_constants_GPU(Ymin_value, Ymax_value, Zmin_value, Zmax_value);
+    setWallConstants();
     // ★ ここまで追加 ★
 
     startTimer("Get list     ");      //  Start timer

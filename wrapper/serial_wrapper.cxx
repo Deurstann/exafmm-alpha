@@ -1,5 +1,5 @@
-// types.h doit rester en premier : il definit MPIRANK et MPISIZE, sauf si
-// KERNEL est deja defini (kernel.h, inclus par serialfmm.h, le definit).
+// types.h must stay first: it defines MPIRANK and MPISIZE unless KERNEL is
+// already defined (kernel.h, included by serialfmm.h, defines it).
 #include "types.h"
 
 #include "serialfmm.h"
