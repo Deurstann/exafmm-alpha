@@ -1,14 +1,17 @@
+// types.h doit rester en premier : il definit MPIRANK et MPISIZE, sauf si
+// KERNEL est deja defini (kernel.h, inclus par serialfmm.h, le definit).
 #include "types.h"
+
 #include "serialfmm.h"
 
-SerialFMM * FMM;
+SerialFMM *FMM;
 
-extern "C" void fmm_init_(int & images, int * imageDim) {
+extern "C" void fmm_init_(int &images, int *imageDim) {
   FMM = new SerialFMM;
   FMM->setKernel("BiotSavart");
   FMM->initialize();
   FMM->IMAGES = images;
-  for  (int d=0; d<3; d++)
+  for (int d = 0; d < 3; d++)
     FMM->IMAGEDIM[d] = imageDim[d];
   FMM->THETA = 1 / sqrtf(4);
 }
@@ -18,31 +21,32 @@ extern "C" void fmm_finalize_() {
   delete FMM;
 }
 
-extern "C" void fmm_biot_savart_(int & numBodies, double * x, double * g, double * u) {
+extern "C" void fmm_biot_savart_(int &numBodies, double *x, double *g,
+                                 double *u) {
   bool printNow = true;
   FMM->startTimer("Set bodies   ");
   Bodies bodies(numBodies);
-  B_iter B=bodies.begin();
-  for (int b=0; b<numBodies; b++,B++) {
+  B_iter B = bodies.begin();
+  for (int b = 0; b < numBodies; b++, B++) {
     B->IBODY = b;
     B->IPROC = 0;
-    for (int d=0; d<3; d++) {
-      B->X[d] = x[3*b+d];
-      B->SRC[d] = g[3*b+d];
+    for (int d = 0; d < 3; d++) {
+      B->X[d] = x[3 * b + d];
+      B->SRC[d] = g[3 * b + d];
     }
     B->SRC[3] = 1e-6;
     B->TRG = 0;
   }
-  FMM->stopTimer("Set bodies   ",printNow);
+  FMM->stopTimer("Set bodies   ", printNow);
 
-// --- added by HK from here
-// ★ 追加: 全ボディ数と参照テーブルの初期化
+  // --- added by HK from here
+  // ★ 追加: 全ボディ数と参照テーブルの初期化
   FMM->global_numBodies = numBodies;
   FMM->ss.assign(numBodies, std::vector<double>(3));
   FMM->cn.assign(numBodies, std::vector<int>(2));
 
   B = bodies.begin();
-  for (int b=0; b<numBodies; b++, B++) {
+  for (int b = 0; b < numBodies; b++, B++) {
     // 座標のコピー
     FMM->ss[b][0] = B->X[0];
     FMM->ss[b][1] = B->X[1];
@@ -51,57 +55,63 @@ extern "C" void fmm_biot_savart_(int & numBodies, double * x, double * g, double
     FMM->cn[b][0] = (int)B->SRC[0];
     FMM->cn[b][1] = (int)B->SRC[1];
   }
-// --- added by HK to here
+  // --- added by HK to here
+  for (B = bodies.begin(); B != bodies.end(); ++B) {
+    for (int d = 0; d < 3; d++) {
+      B->X[d] *= global_trans_fmm_box;
+    }
+  }
 
   FMM->startTimer("Set domain   ");
   FMM->setDomain(bodies);
-  FMM->stopTimer("Set domain   ",printNow);
+  FMM->stopTimer("Set domain   ", printNow);
 
   FMM->startTimer("Build tree   ");
   Cells cells;
-  FMM->bottomup(bodies,cells);
-  FMM->stopTimer("Build tree   ",printNow);
+  FMM->bottomup(bodies, cells);
+  FMM->stopTimer("Build tree   ", printNow);
 
   FMM->startTimer("Traversal    ");
   Cells jcells = cells;
-  FMM->downward(cells,jcells,1);
-  FMM->stopTimer("Traversal    ",printNow);
+  FMM->downward(cells, jcells, 1);
+  FMM->stopTimer("Traversal    ", printNow);
 
   FMM->startTimer("Get bodies   ");
-  B=bodies.begin();
-  for(int b=0; b<numBodies; b++,B++) {
-    for (int d=0; d<3; d++) {
-      u[3*B->IBODY+d] = B->TRG[d];
+  B = bodies.begin();
+  for (int b = 0; b < numBodies; b++, B++) {
+    for (int d = 0; d < 3; d++) {
+      u[3 * B->IBODY + d] = B->TRG[d];
     }
   }
-  FMM->stopTimer("Get bodies   ",printNow);
+  FMM->stopTimer("Get bodies   ", printNow);
 }
 
-extern "C" void direct_biot_savart_(int & numBodies, double * x, double * g, double * u) {
+extern "C" void direct_biot_savart_(int &numBodies, double *x, double *g,
+                                    double *u) {
   bool printNow = true;
   FMM->startTimer("Set bodies   ");
   Bodies bodies(numBodies);
-  B_iter B=bodies.begin();
-  for (int b=0; b<numBodies; b++,B++) {
+  B_iter B = bodies.begin();
+  for (int b = 0; b < numBodies; b++, B++) {
     B->IBODY = b;
     B->IPROC = 0;
-    for (int d=0; d<3; d++) {
-      B->X[d] = x[3*b+d];
-      B->SRC[d] = g[3*b+d];
+    for (int d = 0; d < 3; d++) {
+      B->X[d] = x[3 * b + d];
+      B->SRC[d] = g[3 * b + d];
     }
     B->SRC[3] = 1e-6;
     B->TRG = 0;
   }
-  FMM->stopTimer("Set bodies   ",printNow);
+  FMM->stopTimer("Set bodies   ", printNow);
 
-// --- added by HK from here
-// ★ 追加: 全ボディ数と参照テーブルの初期化
+  // --- added by HK from here
+  // ★ 追加: 全ボディ数と参照テーブルの初期化
   FMM->global_numBodies = numBodies;
   FMM->ss.assign(numBodies, std::vector<double>(3));
   FMM->cn.assign(numBodies, std::vector<int>(2));
 
   B = bodies.begin();
-  for (int b=0; b<numBodies; b++, B++) {
+  for (int b = 0; b < numBodies; b++, B++) {
     // 座標のコピー
     FMM->ss[b][0] = B->X[0];
     FMM->ss[b][1] = B->X[1];
@@ -110,23 +120,28 @@ extern "C" void direct_biot_savart_(int & numBodies, double * x, double * g, dou
     FMM->cn[b][0] = (int)B->SRC[0];
     FMM->cn[b][1] = (int)B->SRC[1];
   }
-// --- added by HK to here
+  // --- added by HK to here
+  for (B = bodies.begin(); B != bodies.end(); ++B) {
+    for (int d = 0; d < 3; d++) {
+      B->X[d] *= global_trans_fmm_box;
+    }
+  }
 
   FMM->startTimer("Set domain   ");
   FMM->setDomain(bodies);
-  FMM->stopTimer("Set domain   ",printNow);
+  FMM->stopTimer("Set domain   ", printNow);
 
   FMM->startTimer("Direct sum   ");
   Bodies jbodies = bodies;
-  FMM->evalP2P(bodies,jbodies);
-  FMM->stopTimer("Direct sum   ",printNow);
+  FMM->evalP2P(bodies, jbodies);
+  FMM->stopTimer("Direct sum   ", printNow);
 
   FMM->startTimer("Get bodies   ");
-  B=bodies.begin();
-  for(int b=0; b<numBodies; b++,B++) {
-    for (int d=0; d<3; d++) {
-      u[3*B->IBODY+d] = B->TRG[d];
+  B = bodies.begin();
+  for (int b = 0; b < numBodies; b++, B++) {
+    for (int d = 0; d < 3; d++) {
+      u[3 * B->IBODY + d] = B->TRG[d];
     }
   }
-  FMM->stopTimer("Get bodies   ",printNow);
+  FMM->stopTimer("Get bodies   ", printNow);
 }
