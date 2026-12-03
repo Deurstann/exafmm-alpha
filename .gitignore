@@ -10,3 +10,4 @@ err*.txt
 wrapper.o[0-9]*
 libfmm.a-*
 submit.sh
+.clangd
