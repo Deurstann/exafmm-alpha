@@ -351,39 +351,8 @@ void Evaluator::setSourceBody8pMirror() { // Set source buffer for bodies
           double yy1 = ya * (xx2[i] + 1.0) + sj[1];
           double zz1 = za * (xx2[i] + 1.0) + sj[2];
 
-          // 周期境界条件を使用してxj点を変換
-          double current_xj, current_yj, current_zj;
+          double current_xj = xx1, current_yj = yy1, current_zj = zz1;
           double current_gxj, current_gyj, current_gzj;
-
-          if (bnd[0]) { // x-次元
-            if (std::abs(xx1) > value.Box1[0]) {
-              current_xj = xx1 - std::copysign(value.Box2[0], xx1);
-            } else {
-              current_xj = xx1;
-            }
-          } else {
-            current_xj = xx1;
-          }
-
-          if (bnd[1]) { // y-次元
-            if (std::abs(yy1) > value.Box1[1]) {
-              current_yj = yy1 - std::copysign(value.Box2[1], yy1);
-            } else {
-              current_yj = yy1;
-            }
-          } else {
-            current_yj = yy1;
-          }
-
-          if (bnd[2]) { // z-次元
-            if (std::abs(zz1) > value.Box1[2]) {
-              current_zj = zz1 - std::copysign(value.Box2[2], zz1);
-            } else {
-              current_zj = zz1;
-            }
-          } else {
-            current_zj = zz1;
-          }
 
           current_gxj = -ww2[i] * xa;
           current_gyj = -ww2[i] * ya;
