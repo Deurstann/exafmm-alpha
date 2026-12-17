@@ -27,7 +27,8 @@ __global__ void GaussianM2P_GPU(int *keysGlob, int *rangeGlob,
                                 gpureal *targetGlob, gpureal *sourceGlob) {}
 
 __device__ inline void GaussianP2P_core(gpureal &target, gpureal *targetX,
-                                        gpureal *sourceShrd, float3 d, int i) {
+                                        gpureal *sourceShrd, gpureal3 d,
+                                        int i) {
   d.x += targetX[0];
   d.x -= sourceShrd[5 * i + 0];
   d.y += targetX[1];
@@ -73,7 +74,7 @@ __global__ void GaussianP2P_GPU(int *keysGlob, int *rangeGlob,
           for (int iy = -1; iy <= 1; ++iy) {
             for (int iz = -1; iz <= 1; ++iz, ++I) {
               if (Iperiodic & (1 << I)) {
-                float3 d;
+                gpureal3 d;
                 d.x = ix * D0;
                 d.y = iy * D0;
                 d.z = iz * D0;
@@ -92,7 +93,7 @@ __global__ void GaussianP2P_GPU(int *keysGlob, int *rangeGlob,
         for (int ix = -xrange; ix <= xrange; ++ix) {
           for (int iy = -yrange; iy <= yrange; ++iy) {
             for (int iz = -zrange; iz <= zrange; ++iz) {
-              float3 d;
+              gpureal3 d;
               d.x = ix * D0;
               d.y = iy * D0;
               d.z = iz * D0;
@@ -122,7 +123,7 @@ __global__ void GaussianP2P_GPU(int *keysGlob, int *rangeGlob,
         for (int iy = -1; iy <= 1; ++iy) {
           for (int iz = -1; iz <= 1; ++iz, ++I) {
             if (Iperiodic & (1 << I)) {
-              float3 d;
+              gpureal3 d;
               d.x = ix * D0;
               d.y = iy * D0;
               d.z = iz * D0;
@@ -140,7 +141,7 @@ __global__ void GaussianP2P_GPU(int *keysGlob, int *rangeGlob,
       for (int ix = -xrange; ix <= xrange; ++ix) {
         for (int iy = -yrange; iy <= yrange; ++iy) {
           for (int iz = -zrange; iz <= zrange; ++iz) {
-            float3 d;
+            gpureal3 d;
             d.x = ix * D0;
             d.y = iy * D0;
             d.z = iz * D0;

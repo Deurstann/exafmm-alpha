@@ -15,6 +15,11 @@ static gpureal *targetDevc;       // Targets on device
 #pragma omp threadprivate(keysDevc, rangeDevc, sourceDevc, targetDevc)
 __device__ __constant__ gpureal constDevc[2]; // Constants on device
 
+// 3-vector in the GPU precision, for distances in the kernels.
+struct gpureal3 {
+  gpureal x, y, z;
+};
+
 namespace { // Limit scope of the following functions to nvcc
 void cudaCheckError() {
   cudaError_t err = cudaGetLastError();

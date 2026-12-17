@@ -123,7 +123,7 @@ __global__ void StretchingP2M_GPU(int *keysGlob, int *rangeGlob,
       sourceShrd[6 * threadIdx.x + 5] = sourceGlob[7 * isource + 5];
       __syncthreads();
       for (int i = 0; i < THREADS; ++i) {
-        float3 d;
+        gpureal3 d;
         d.x = sourceShrd[6 * i + 0] - targetShrd[0];
         d.y = sourceShrd[6 * i + 1] - targetShrd[1];
         d.z = sourceShrd[6 * i + 2] - targetShrd[2];
@@ -145,7 +145,7 @@ __global__ void StretchingP2M_GPU(int *keysGlob, int *rangeGlob,
     }
     __syncthreads();
     for (int i = 0; i < size - iblok * THREADS; ++i) {
-      float3 d;
+      gpureal3 d;
       d.x = sourceShrd[6 * i + 0] - targetShrd[0];
       d.y = sourceShrd[6 * i + 1] - targetShrd[1];
       d.z = sourceShrd[6 * i + 2] - targetShrd[2];
@@ -247,7 +247,7 @@ __global__ void StretchingM2M_GPU(int *keysGlob, int *rangeGlob,
   int itarget = blockIdx.x * THREADS;
   for (int ilist = 0; ilist < numList; ++ilist) {
     int begin = rangeGlob[keys + 3 * ilist + 1];
-    float3 d;
+    gpureal3 d;
     d.x = targetGlob[6 * itarget + 0] - sourceGlob[begin + 0];
     d.y = targetGlob[6 * itarget + 1] - sourceGlob[begin + 1];
     d.z = targetGlob[6 * itarget + 2] - sourceGlob[begin + 2];
@@ -413,7 +413,7 @@ __global__ void StretchingM2L_GPU(int *keysGlob, int *rangeGlob,
       for (int iy = -1; iy <= 1; ++iy) {
         for (int iz = -1; iz <= 1; ++iz, ++I) {
           if (Iperiodic & (1 << I)) {
-            float3 d;
+            gpureal3 d;
             d.x = ix * D0;
             d.y = iy * D0;
             d.z = iz * D0;
@@ -562,7 +562,7 @@ __global__ void StretchingM2P_GPU(int *keysGlob, int *rangeGlob,
       for (int iy = -1; iy <= 1; ++iy) {
         for (int iz = -1; iz <= 1; ++iz, ++I) {
           if (Iperiodic & (1 << I)) {
-            float3 d;
+            gpureal3 d;
             d.x = ix * D0;
             d.y = iy * D0;
             d.z = iz * D0;
@@ -585,7 +585,7 @@ __global__ void StretchingM2P_GPU(int *keysGlob, int *rangeGlob,
 
 __device__ inline void StretchingP2P_core(gpureal *target, gpureal *targetX,
                                           gpureal *targetQ, gpureal *sourceShrd,
-                                          float3 d, int i) {
+                                          gpureal3 d, int i) {
   d.x += targetX[0];
   d.x -= sourceShrd[7 * i + 0];
   d.y += targetX[1];
@@ -699,7 +699,7 @@ __global__ void StretchingP2P_GPU(int *keysGlob, int *rangeGlob,
           for (int iy = -1; iy <= 1; ++iy) {
             for (int iz = -1; iz <= 1; ++iz, ++I) {
               if (Iperiodic & (1 << I)) {
-                float3 d;
+                gpureal3 d;
                 d.x = ix * D0;
                 d.y = iy * D0;
                 d.z = iz * D0;
@@ -719,7 +719,7 @@ __global__ void StretchingP2P_GPU(int *keysGlob, int *rangeGlob,
         for (int ix = -xrange; ix <= xrange; ++ix) {
           for (int iy = -yrange; iy <= yrange; ++iy) {
             for (int iz = -zrange; iz <= zrange; ++iz) {
-              float3 d;
+              gpureal3 d;
               d.x = ix * D0;
               d.y = iy * D0;
               d.z = iz * D0;
@@ -752,7 +752,7 @@ __global__ void StretchingP2P_GPU(int *keysGlob, int *rangeGlob,
         for (int iy = -1; iy <= 1; ++iy) {
           for (int iz = -1; iz <= 1; ++iz, ++I) {
             if (Iperiodic & (1 << I)) {
-              float3 d;
+              gpureal3 d;
               d.x = ix * D0;
               d.y = iy * D0;
               d.z = iz * D0;
@@ -770,7 +770,7 @@ __global__ void StretchingP2P_GPU(int *keysGlob, int *rangeGlob,
       for (int ix = -xrange; ix <= xrange; ++ix) {
         for (int iy = -yrange; iy <= yrange; ++iy) {
           for (int iz = -zrange; iz <= zrange; ++iz) {
-            float3 d;
+            gpureal3 d;
             d.x = ix * D0;
             d.y = iy * D0;
             d.z = iz * D0;
@@ -867,7 +867,7 @@ __global__ void StretchingL2L_GPU(int *keysGlob, int *rangeGlob,
   int itarget = blockIdx.x * THREADS;
   for (int ilist = 0; ilist < numList; ++ilist) {
     int begin = rangeGlob[keys + 3 * ilist + 1];
-    float3 d;
+    gpureal3 d;
     d.x = targetGlob[6 * itarget + 0] - sourceGlob[begin + 0];
     d.y = targetGlob[6 * itarget + 1] - sourceGlob[begin + 1];
     d.z = targetGlob[6 * itarget + 2] - sourceGlob[begin + 2];
@@ -1002,7 +1002,7 @@ __global__ void StretchingL2P_GPU(int *keysGlob, int *rangeGlob,
   targetQ[2] = targetGlob[6 * itarget + 5];
   for (int ilist = 0; ilist < numList; ++ilist) {
     int begin = rangeGlob[keys + 3 * ilist + 1];
-    float3 d;
+    gpureal3 d;
     d.x = targetX[0] - sourceGlob[begin + 0];
     d.y = targetX[1] - sourceGlob[begin + 1];
     d.z = targetX[2] - sourceGlob[begin + 2];
