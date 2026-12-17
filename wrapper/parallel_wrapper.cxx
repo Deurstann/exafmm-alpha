@@ -6,6 +6,7 @@ extern "C" void fmm_init_(int &images, int *imageDim) {
   FMM = new ParallelFMM;
   FMM->setKernel("BiotSavart");
   FMM->initialize();
+  FMM->segmentSources = true; // Bodies are vortex nodes
   FMM->IMAGES = images;
   for (int d = 0; d < 3; d++)
     FMM->IMAGEDIM[d] = imageDim[d];

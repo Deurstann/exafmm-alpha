@@ -318,7 +318,8 @@ public:
   void BiotSavartP2P();     //!< Evaluate Biot-Savart P2P kernel
   void BiotSavartP2P_FMM(); // added by HK
   void set_wall_constants_GPU(gpureal ymin, gpureal ymax, gpureal zmin,
-                              gpureal zmax); // ★これを追加！
+                              gpureal zmax,
+                              bool mirror); // ★これを追加！
   void BiotSavartP2P_CPU(vect); //!< Evaluate Biot-Savart P2P kernel on CPU
   void BiotSavartL2L();         //!< Evaluate Biot-Savart L2L kernel
   void BiotSavartL2P();         //!< Evaluate Biot-Savart L2P kernel

@@ -632,8 +632,7 @@ void Evaluator::testMACP2P(
   NP2P++;                             // Count P2P kernel execution
 }
 
-// Wall positions in the FMM frame (coordinates multiplied by trans_fmm_box):
-// {Ymin, Ymax, Zmin, Zmax}.
+// Wall positions {Ymin, Ymax, Zmin, Zmax}, scaled by trans_fmm_box.
 static void wallPositions(real w[4]) {
   w[0] = -global_value.Box1[1] * global_trans_fmm_box;
   w[1] = global_value.Box1[1] * global_trans_fmm_box;
@@ -641,19 +640,16 @@ static void wallPositions(real w[4]) {
   w[3] = global_value.Box1[2] * global_trans_fmm_box;
 }
 
-// Uploads the wall positions to GPU constant memory (fmm_walls), which the M2L
-// and P2P kernels read to place the mirror images.
+// Uploads the walls, read by the M2L and P2P_FMM kernels, and the M2L mirror
+// count: 3 copies per wall axis when segmentSources is true, else 1.
 void Evaluator::setWallConstants() {
   real w[4];
   wallPositions(w);
-  set_wall_constants_GPU(w[0], w[1], w[2], w[3]);
+  set_wall_constants_GPU(w[0], w[1], w[2], w[3], segmentSources);
 }
 
-// Minimum distance between the target cell Ci and the source cell Cj or any of
-// its 8 mirror images (y and z walls, same positions as fmm_walls on the GPU).
-// The M2L kernel applies all 9 copies, so the MAC must hold for each of them.
-// A cell whose center lies outside the duct (the tree is cubic, the duct is
-// not) has a mirror image closer than the original cell.
+// Distance from Ci to the closest of Cj and its 8 wall mirrors. The M2L kernel
+// adds all 9 copies, so the MAC must hold for the closest one.
 static real minMirrorDistance(C_iter Ci, C_iter Cj, const vect &Xperiodic) {
   real w[4];
   wallPositions(w);
@@ -678,12 +674,17 @@ static real minMirrorDistance(C_iter Ci, C_iter Cj, const vect &Xperiodic) {
 
 void Evaluator::testMACM2L(
     C_iter Ci, C_iter Cj) { // Test multipole acceptance criteria for M2L kernel
-  real R =
-      minMirrorDistance(Ci, Cj, Xperiodic); // Distance to closest mirror copy
-  if (Ci->R + Cj->R > THETA * R) {          // If cell is too large
-    Pair pair(Ci, Cj);                      //  Form pair of interacting cells
-    pairs.push(pair);                       //  Push interacting pair into stack
-  } else {                                  // If cell is small enough
+  real R;
+  if (segmentSources) {                       // If M2L adds the wall mirrors
+    R = minMirrorDistance(Ci, Cj, Xperiodic); //  Distance to closest copy
+  } else {
+    vect dist = Ci->X - Cj->X - Xperiodic; //  Distance vector between cells
+    R = std::sqrt(norm(dist));             //  Distance between cells
+  }
+  if (Ci->R + Cj->R > THETA * R) { // If cell is too large
+    Pair pair(Ci, Cj);             //  Form pair of interacting cells
+    pairs.push(pair);              //  Push interacting pair into stack
+  } else {                         // If cell is small enough
     listM2L[Ci - CI0].push_back(
         Cj); //  Push source cell into M2L interaction list
     flagM2L[Ci - CI0][Cj] |= Iperiodic; //  Flip bit of periodic image flag
@@ -877,107 +878,121 @@ void Evaluator::evalP2P(Bodies &ibodies, Bodies &jbodies,
         sourceHost.clear();           // ★ブロックごとにバッファをクリア（重要）
         int current_source_count = 0; // カウンタを用意
 
-        for (B_iter B = BJ0; B != BJN; ++B) { //   Loop over source bodies
+        if (segmentSources) { // Build the Gauss points and mirrors
+          for (B_iter B = BJ0; B != BJN; ++B) { //   Loop over source bodies
 
-          // ★修正1: std::distance ではなく IBODY を使う
-          int idx = B->IBODY;
+            // ★修正1: std::distance ではなく IBODY を使う
+            int idx = B->IBODY;
 
-          std::vector<double> sjm(3), sj(3), sjp(3);
+            std::vector<double> sjm(3), sj(3), sjp(3);
 
-          adjacentPoints(ss, idx + 1, sjm, sj, sjp, value, cn);
+            adjacentPoints(ss, idx + 1, sjm, sj, sjp, value, cn);
 
-          // if (cn[j_idx][1] < 0) {
-          if (cn[idx][1] < 0) {
-            k_skipped_segments++; // セグメントをスキップ
-          } else {
-            // do i=1,npl
-            for (int i = 0; i < npl; ++i) {
+            // if (cn[j_idx][1] < 0) {
+            if (cn[idx][1] < 0) {
+              k_skipped_segments++; // セグメントをスキップ
+            } else {
+              // do i=1,npl
+              for (int i = 0; i < npl; ++i) {
 
-              // xa, ya, za はセグメントの半分長さを表します。
-              double xa = 0.5 * (sjp[0] - sj[0]);
-              double ya = 0.5 * (sjp[1] - sj[1]);
-              double za = 0.5 * (sjp[2] - sj[2]);
+                // xa, ya, za はセグメントの半分長さを表します。
+                double xa = 0.5 * (sjp[0] - sj[0]);
+                double ya = 0.5 * (sjp[1] - sj[1]);
+                double za = 0.5 * (sjp[2] - sj[2]);
 
-              // 標準区間 [-1, 1] の求積点 xx2[i] を物理座標に線形マッピング
-              double xx1 = xa * (xx2[i] + 1.0) + sj[0];
-              double yy1 = ya * (xx2[i] + 1.0) + sj[1];
-              double zz1 = za * (xx2[i] + 1.0) + sj[2];
+                // 標準区間 [-1, 1] の求積点 xx2[i] を物理座標に線形マッピング
+                double xx1 = xa * (xx2[i] + 1.0) + sj[0];
+                double yy1 = ya * (xx2[i] + 1.0) + sj[1];
+                double zz1 = za * (xx2[i] + 1.0) + sj[2];
 
-              // 周期境界条件を使用してxj点を変換
-              double current_xj, current_yj, current_zj;
-              double current_gxj, current_gyj, current_gzj;
+                // 周期境界条件を使用してxj点を変換
+                double current_xj, current_yj, current_zj;
+                double current_gxj, current_gyj, current_gzj;
 
-              if (bnd[0]) { // x-次元
-                if (std::abs(xx1) > value.Box1[0]) {
-                  current_xj = xx1 - std::copysign(value.Box2[0], xx1);
+                if (bnd[0]) { // x-次元
+                  if (std::abs(xx1) > value.Box1[0]) {
+                    current_xj = xx1 - std::copysign(value.Box2[0], xx1);
+                  } else {
+                    current_xj = xx1;
+                  }
                 } else {
                   current_xj = xx1;
                 }
-              } else {
-                current_xj = xx1;
-              }
 
-              if (bnd[1]) { // y-次元
-                if (std::abs(yy1) > value.Box1[1]) {
-                  current_yj = yy1 - std::copysign(value.Box2[1], yy1);
+                if (bnd[1]) { // y-次元
+                  if (std::abs(yy1) > value.Box1[1]) {
+                    current_yj = yy1 - std::copysign(value.Box2[1], yy1);
+                  } else {
+                    current_yj = yy1;
+                  }
                 } else {
                   current_yj = yy1;
                 }
-              } else {
-                current_yj = yy1;
-              }
 
-              if (bnd[2]) { // z-次元
-                if (std::abs(zz1) > value.Box1[2]) {
-                  current_zj = zz1 - std::copysign(value.Box2[2], zz1);
+                if (bnd[2]) { // z-次元
+                  if (std::abs(zz1) > value.Box1[2]) {
+                    current_zj = zz1 - std::copysign(value.Box2[2], zz1);
+                  } else {
+                    current_zj = zz1;
+                  }
                 } else {
                   current_zj = zz1;
                 }
-              } else {
-                current_zj = zz1;
+
+                current_gxj = -ww2[i] * xa;
+                current_gyj = -ww2[i] * ya;
+                current_gzj = -ww2[i] * za;
+
+                current_xj = current_xj * trans_fmm_box;
+                current_yj = current_yj * trans_fmm_box;
+                current_zj = current_zj * trans_fmm_box;
+                current_gxj = current_gxj * trans_fmm_box;
+                current_gyj = current_gyj * trans_fmm_box;
+                current_gzj = current_gzj * trans_fmm_box;
+
+                // 鏡像点の生成と追加
+                double sgn_array[3] = {-1.0, -1.0,
+                                       -1.0}; // 反射時の座標反転設定
+
+                int before_mirror = sourceHost.size() / 7;
+
+                addMirroredPoints(current_xj, current_yj, current_zj,
+                                  current_gxj, current_gyj, current_gzj,
+                                  B->SRC[3], trans_fmm_box, sgn_array, value,
+                                  bnd, sourceHost);
+
+                int after_mirror = sourceHost.size() / 7;
+                current_source_count += (after_mirror - before_mirror);
+
+                // 計算されたxj座標, gj をGPUバッファへ格納
+                sourceHost.push_back(current_xj);
+                sourceHost.push_back(current_yj);
+                sourceHost.push_back(current_zj);
+                sourceHost.push_back(current_gxj); // B->SRC[0] 相当
+                sourceHost.push_back(current_gyj); // B->SRC[1] 相当
+                sourceHost.push_back(current_gzj); // B->SRC[2] 相当
+                sourceHost.push_back(
+                    B->SRC[3]); // 4番目は元の値を維持(必要に応じて)
+
+                current_source_count++;
               }
-
-              current_gxj = -ww2[i] * xa;
-              current_gyj = -ww2[i] * ya;
-              current_gzj = -ww2[i] * za;
-
-              current_xj = current_xj * trans_fmm_box;
-              current_yj = current_yj * trans_fmm_box;
-              current_zj = current_zj * trans_fmm_box;
-              current_gxj = current_gxj * trans_fmm_box;
-              current_gyj = current_gyj * trans_fmm_box;
-              current_gzj = current_gzj * trans_fmm_box;
-
-              // 鏡像点の生成と追加
-              double sgn_array[3] = {-1.0, -1.0, -1.0}; // 反射時の座標反転設定
-
-              int before_mirror = sourceHost.size() / 7;
-
-              addMirroredPoints(current_xj, current_yj, current_zj, current_gxj,
-                                current_gyj, current_gzj, B->SRC[3],
-                                trans_fmm_box, sgn_array, value, bnd,
-                                sourceHost);
-
-              int after_mirror = sourceHost.size() / 7;
-              current_source_count += (after_mirror - before_mirror);
-
-              // 計算されたxj座標, gj をGPUバッファへ格納
-              sourceHost.push_back(current_xj);
-              sourceHost.push_back(current_yj);
-              sourceHost.push_back(current_zj);
-              sourceHost.push_back(current_gxj); // B->SRC[0] 相当
-              sourceHost.push_back(current_gyj); // B->SRC[1] 相当
-              sourceHost.push_back(current_gzj); // B->SRC[2] 相当
-              sourceHost.push_back(
-                  B->SRC[3]); // 4番目は元の値を維持(必要に応じて)
-
-              current_source_count++;
             }
-          }
 
-          // --- added to here ---
+            // --- added to here ---
 
-        } //   End loop over source bodies
+          } //   End loop over source bodies
+        } else {                                // The bodies are the sources
+          for (B_iter B = BJ0; B != BJN; ++B) { //   Loop over source bodies
+            sourceHost.push_back(B->X[0]);      //    Copy x position
+            sourceHost.push_back(B->X[1]);      //    Copy y position
+            sourceHost.push_back(B->X[2]);      //    Copy z position
+            sourceHost.push_back(B->SRC[0]);    //    Copy 1st source value
+            sourceHost.push_back(B->SRC[1]);    //    Copy 2nd source value
+            sourceHost.push_back(B->SRC[2]);    //    Copy 3rd source value
+            sourceHost.push_back(B->SRC[3]);    //    Copy 4th source value
+          } //   End loop over source bodies
+          current_source_count = BJN - BJ0; //   Number of sources
+        }
 
         int key = 0; //   Initialize key to range of leafs in source cells
         int blocks = (BIN - BI0 - 1) / THREADS +
@@ -1083,14 +1098,15 @@ void Evaluator::evalP2M(Cells &cells) {    // Evaluate P2M
         //  ここで一旦 CI を sourceSize に登録（キーを作成）。
         //  値は何でも良い（後の setSourceBody8pMirror
         //  で正確な値に更新されるため）
-        sourceSize[CI] = 0;
+        // Point sources (segmentSources false) need the real count, NLEAF.
+        sourceSize[CI] = segmentSources ? 0 : CI->NLEAF;
       } //   End loop over cells topdown
     } //  End loop over source map
     stopTimer("Get list     "); //  Stop timer
-    // setSourceBody();                                            //  Set
-    // source buffer for bodies setSourceBody8p(); //  Set source buffer for
-    // bodies
-    setSourceBody8pMirror();         //  Set source buffer for bodies
+    if (segmentSources)
+      setSourceBody8pMirror(); //  Gauss points of the segments
+    else
+      setSourceBody();               //  Set source buffer for bodies
     setTargetCell(listP2M, flagP2M); //  Set target buffer for cells
     selectP2M();                     //  Select P2M kernel
     getTargetCell(listP2M);          //  Get body values from target buffer
@@ -1143,8 +1159,7 @@ void Evaluator::evalM2M(Cells &cells) {    // Evaluate M2M
 }
 
 void Evaluator::evalM2L(Cells &cells, bool kernel) { // Evaluate M2L
-  // The M2L kernels read fmm_walls to place the mirror cells: upload them here,
-  // since evalM2L runs before evalP2P in downward().
+  // The M2L kernel reads the walls and the mirror flag.
   setWallConstants();
   CI0 = cells.begin();                     // Set begin iterator
   const int numCell = MAXCELL / NCOEF / 2; // Number of cells per icall
@@ -1239,18 +1254,19 @@ void Evaluator::evalP2P(Cells &cells, bool kernel) { // Evaluate P2P
       for (L_iter L = listP2P[CI - CI0].begin(); L != listP2P[CI - CI0].end();
            ++L) { //  Loop over interaction list
         CJ = *L;  //    Set source cell
-        sourceSize[CJ] = 0;
+        sourceSize[CJ] = segmentSources ? 0 : CJ->NLEAF;
       } //   End loop over interaction list
     } //  End loop over target cells
     stopTimer("Get list     "); //  Stop timer
-    // setSourceBody();                                            //  Set
-    // source buffer for bodies setSourceBody8p(); //  Set source buffer for
-    // bodies
-    setSourceBody8pMirror();         //  Set source buffer for bodies
+    if (segmentSources)
+      setSourceBody8pMirror(); //  Gauss points of the segments
+    else
+      setSourceBody();               //  Set source buffer for bodies
     setTargetBody(listP2P, flagP2P); //  Set target buffer for bodies
-    // selectP2P();                                                //  Select
-    // P2P kernel
-    selectP2P_FMM();        //  Select P2P kernel
+    if (segmentSources)
+      selectP2P_FMM(); //  P2P with the wall mirrors
+    else
+      selectP2P();          //  Select P2P kernel
     getTargetBody(listP2P); //  Get body values from target buffer
     clearBuffers();         //  Clear GPU buffers
     ioffset += numCell;     //  Increment ioffset

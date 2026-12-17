@@ -7,6 +7,8 @@
 // --- added from here
 // ★ ExaFMMのシステムとは完全に独立した、専用の定数メモリを作ります
 __constant__ gpureal fmm_walls[4];
+// Copies per wall axis in the M2L kernel: 3 with the wall mirrors, 1 without.
+__constant__ int fmm_nmirror = 1;
 // --- added to here
 
 void Kernel::BiotSavartInit() {
@@ -354,15 +356,11 @@ __device__ void BiotSavartM2L_core(gpureal *target, gpureal beta,
   }
 }
 
-// Multipole coefficients of the sources mirrored by a wall, computed from those
-// of the original sources (term t = n(n+1)/2 + m, m >= 0; 6 values per term:
-// Re/Im of M_x, M_y, M_z). With alpha = polar angle from z, beta = azimuth:
-//  - y wall (y -> -y): beta -> -beta,       hence M_n^m -> conj(M_n^m)
-//  - z wall (z -> -z): alpha -> pi - alpha, hence M_n^m -> (-1)^(n+m) M_n^m
-//  - the strength g is a pseudo-vector: its component normal to the wall is
-//    kept, its tangential components flip sign (same rule as
-//    addMirroredPoints and BiotSavartP2P_core_mirror).
-// The mirrored cell centers are handled in BiotSavartM2L_GPU.
+// Multipole of the sources mirrored by a y and/or z wall, from the multipole of
+// the originals (term t = n(n+1)/2 + m, 6 values: Re/Im of M_x, M_y, M_z).
+// Each wall applies in turn: a y wall conjugates M_n^m and negates M_x and M_z,
+// a z wall multiplies M_n^m by (-1)^(n+m) and negates M_x and M_y. Same sign
+// rule as addMirroredPoints. The caller mirrors the cell center.
 __device__ inline void BiotSavartReflectMultipole(gpureal *dst,
                                                   const gpureal *src, int t,
                                                   bool reflY, bool reflZ) {
@@ -402,6 +400,7 @@ __global__ void BiotSavartM2L_GPU(int *keysGlob, int *rangeGlob,
   gpureal shiftY_arr[3] = {0.0, 2.0 * Ymin, 2.0 * Ymax};
   gpureal sgnZ_arr[3] = {1.0, -1.0, -1.0};
   gpureal shiftZ_arr[3] = {0.0, 2.0 * Zmin, 2.0 * Zmax};
+  const int nmirror = fmm_nmirror;
 
   gpureal fact = 1;
   for (int i = 0; i < 2 * P; ++i) {
@@ -431,8 +430,8 @@ __global__ void BiotSavartM2L_GPU(int *keysGlob, int *rangeGlob,
         for (int iz = -1; iz <= 1; ++iz, ++I) {
           if (Iperiodic & (1 << I)) {
             // 鏡像ループ
-            for (int my = 0; my < 3; ++my) {
-              for (int mz = 0; mz < 3; ++mz) {
+            for (int my = 0; my < nmirror; ++my) {
+              for (int mz = 0; mz < nmirror; ++mz) {
                 float3 d; // ここで宣言して毎回リセット
                 // d.x = ix * D0;
                 // d.y = iy * D0;
@@ -461,12 +460,11 @@ __global__ void BiotSavartM2L_GPU(int *keysGlob, int *rangeGlob,
                        sourceGlob[begin + 2] * sgnZ_arr[mz]) -
                       shiftZ_arr[mz] + shiftZ;
 
-                // All threads must be done with the previous M2L before
-                // YnmShrd (evalLocal) and sourceMirShrd are overwritten.
+                // YnmShrd and sourceMirShrd are overwritten below: wait until
+                // every thread is done with them.
                 __syncthreads();
 
-                // Mirror cell: use the coefficients of the mirrored sources,
-                // not those of the original sources.
+                // A mirror cell uses the mirrored coefficients.
                 const bool reflY = (my != 0);
                 const bool reflZ = (mz != 0);
                 gpureal *src = sourceShrd;
@@ -1951,10 +1949,12 @@ __global__ void BiotSavartL2P_GPU(int *keysGlob, int *rangeGlob,
 // --- added from here
 // --- 追加：壁の座標をGPUの定数メモリに直接転送する関数 ---
 void Kernel::set_wall_constants_GPU(gpureal ymin, gpureal ymax, gpureal zmin,
-                                    gpureal zmax) {
+                                    gpureal zmax, bool mirror) {
   gpureal walls[4] = {ymin, ymax, zmin, zmax};
   // constDevc ではなく、絶対に上書きされない fmm_walls に転送！
   cudaMemcpyToSymbol(fmm_walls, walls, 4 * sizeof(gpureal));
+  int nmirror = mirror ? 3 : 1;
+  cudaMemcpyToSymbol(fmm_nmirror, &nmirror, sizeof(int));
 }
 // --- added to here
 

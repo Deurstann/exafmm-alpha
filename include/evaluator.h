@@ -154,6 +154,11 @@ public:
   std::vector<std::vector<int>> cn;    // 全接続情報参照用 [global_numBodies][2]
                                        // -- added by HK to here
 
+  // True when the bodies are filament nodes (positions in ss, links in cn): the
+  // library builds the Gauss points and adds the y and z wall mirrors. False:
+  // each body is a point source, and the caller passes any mirrors.
+  bool segmentSources = false;
+
   //! Set kernel name
   void setKernel(std::string name) {
     if (name == "Laplace") {           //  If Laplace
@@ -381,7 +386,7 @@ public:
   void getTargetCell(Lists &lists,
                      bool isM); //!< Get cell values from target buffer
   void clearBuffers();          //!< Clear GPU buffers
-  void setWallConstants();      //!< Send wall positions to GPU (fmm_walls)
+  void setWallConstants();      //!< Send the walls and mirror flag to the GPU
 
   void
   testMACP2P(C_iter Ci,

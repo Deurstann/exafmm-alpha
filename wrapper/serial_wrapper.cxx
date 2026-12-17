@@ -1,5 +1,5 @@
-// types.h must stay first: it defines MPIRANK and MPISIZE unless KERNEL is
-// already defined (kernel.h, included by serialfmm.h, defines it).
+// types.h must come before kernel.h (via serialfmm.h) to define MPIRANK and
+// MPISIZE here.
 #include "types.h"
 
 #include "serialfmm.h"
@@ -10,6 +10,7 @@ extern "C" void fmm_init_(int &images, int *imageDim) {
   FMM = new SerialFMM;
   FMM->setKernel("BiotSavart");
   FMM->initialize();
+  FMM->segmentSources = true; // Bodies are vortex nodes
   FMM->IMAGES = images;
   for (int d = 0; d < 3; d++)
     FMM->IMAGEDIM[d] = imageDim[d];
