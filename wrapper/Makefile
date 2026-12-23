@@ -14,6 +14,11 @@ test_serial: test_serial.o
 	$(FC) $? -L. -lfmm $(LFLAGS)
 	./a.out
 
+test_serial_wall: test_serial_wall.o
+	make lib_serial
+	$(FC) $? -L. -lfmm $(LFLAGS)
+	./a.out
+
 lib_serial_ij: serial_wrapper_ij.o $(OBJECT)
 	rm -f libfmm.a
 	ar -cr libfmm.a serial_wrapper_ij.o $(OBJECT)
@@ -50,6 +55,8 @@ test_parallel_ij: test_parallel_ij.o
 #	mpirun -np 2 ./a.out
 #	mpirun -np 1 ./a.out
 #	mpirun -np 2 ./a.out > out.txt
+
+$(OBJECT) $(patsubst %.cxx,%.o,$(wildcard *.cxx)): $(HEADERS)
 
 clean:
 	make -C .. clean

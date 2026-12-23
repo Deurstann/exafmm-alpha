@@ -23,10 +23,13 @@ OBJECT  = ../kernel/$(DEVICE)Laplace.o ../kernel/$(DEVICE)BiotSavart.o\
 	../kernel/$(DEVICE)Stretching.o ../kernel/$(DEVICE)Gaussian.o\
 	../kernel/$(DEVICE)CoulombVdW.o
 
+# Files included by every C++ and CUDA source
+HEADERS = $(wildcard ../include/*.h) $(wildcard ../kernel/*Evaluator.cxx)
+
 .cxx.o:
-	$(CXX) -c $? -o $@ $(LFLAGS)
+	$(CXX) -c $< -o $@ $(LFLAGS)
 .cu.o:
-	$(NVCC) -c $? -o $@ $(LFLAGS)
+	$(NVCC) -c $< -o $@ $(LFLAGS)
 .f90.o:
-	$(FC) -c $? -o $@
+	$(FC) -c $< -o $@
 
