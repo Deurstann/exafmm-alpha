@@ -1,0 +1,7 @@
+*.mod
+*.exe
+cputime_*.txt
+res1/*
+!res1/.gitkeep
+!parameter1.txt
+!parameter2.txt
