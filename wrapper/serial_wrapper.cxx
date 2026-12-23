@@ -3,8 +3,12 @@
 #include "types.h"
 
 #include "serialfmm.h"
+#include <cstdlib>
 
 SerialFMM *FMM;
+
+// Print the timers of each call if the environment variable FMM_PRINT_TIMERS is set.
+static const bool printNow = getenv("FMM_PRINT_TIMERS") != NULL;
 
 extern "C" void fmm_init_(int &images, int *imageDim) {
   FMM = new SerialFMM;
@@ -24,7 +28,6 @@ extern "C" void fmm_finalize_() {
 
 extern "C" void fmm_biot_savart_(int &numBodies, double *x, double *g,
                                  double *u) {
-  bool printNow = true;
   FMM->startTimer("Set bodies   ");
   Bodies bodies(numBodies);
   B_iter B = bodies.begin();
@@ -89,7 +92,6 @@ extern "C" void fmm_biot_savart_(int &numBodies, double *x, double *g,
 
 extern "C" void direct_biot_savart_(int &numBodies, double *x, double *g,
                                     double *u) {
-  bool printNow = true;
   FMM->startTimer("Set bodies   ");
   Bodies bodies(numBodies);
   B_iter B = bodies.begin();

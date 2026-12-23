@@ -1,5 +1,4 @@
-#include ~/exafmm-alpha/Makefile.include
-include ~/exafmm-alpha-wall/exafmm-alpha/Makefile.include
+include ../Makefile.include
 
 OBJ = \
 	const.o \
@@ -17,6 +16,7 @@ OBJ = \
 	img_vor.o \
 	mpi.o \
 	profiles.o \
+	fmm_nodes.o \
 	RK.o \
 	add_or_rm_pt.o \
 	config.o \
@@ -58,13 +58,18 @@ FFLAGS = -I/usr/local/include -I$(CPATH) -lfftw3 -lfftw3_omp -L/usr/local/lib
 .f90.o:
 	$(FC) -c $(FFLAGS) $(MFLAGS) $(OFLAGS) $(DFLAGS) $<
 
-$(TARGET): $(OBJ)
+$(TARGET): $(OBJ) lib_serial
 #	$(FC) $(FFLAGS) $(OFLAGS) $(DFLAGS) $(OBJ) $(LFLAGS) -o $(TARGET)
 #	ar -cr libfmm.a serial_wrapper_ij.o $(OBJECT)
 #	ranlib libfmm.a
 #	$(FC) $? -L. -lfmm $(LFLAGS) -o $(TARGET)
 # for FFTW
-	$(FC) $? -L. -lfmm $(LFLAGS) -o $(TARGET) -I/usr/local/include -lfftw3 -lfftw3_omp -L/usr/local/lib
+	$(FC) $(OBJ) -L../wrapper -lfmm $(LFLAGS) -o $(TARGET) -I/usr/local/include -lfftw3 -lfftw3_omp -L/usr/local/lib
+
+# FMM library that builds the wall mirrors
+.PHONY: lib_serial
+lib_serial:
+	$(MAKE) -C ../wrapper lib_serial
 
 
 adjacent.o	: adjacent.f90 const.f90
@@ -79,7 +84,8 @@ config.o	: config.f90 adjust.f90 mk_ring.f90 \
 		mk_line.f90 pt_into_box.f90 read.f90 const.f90
 const.o		: const.f90
 func.o		: func.f90 const.f90
-fric_mod.o		: fric_mod.f90 const.f90 RK.f90 func.f90 tt_nn.f90 adjacent.f90 
+fmm_nodes.o	: fmm_nodes.f90 func.f90 mpi.f90 const.f90
+fric_mod.o		: fric_mod.f90 fmm_nodes.f90 const.f90 RK.f90 func.f90 tt_nn.f90 adjacent.f90 
 img_vor.o	: img_vor.f90 const.f90
 init.o		: init.f90 const.f90
 main.o		: main.f90 add_or_rm_pt.f90 RK.f90 \
@@ -99,7 +105,7 @@ rcn_vor.o	: rcn_vor.f90 rm_pt.f90 mpi.f90 adjust.f90 const.f90 cuda-c.cu
 read.o		: read.f90 const.f90
 rm_pt.o		: rm_pt.f90 const.f90
 rm_small_vor.o	: rm_small_vor.f90 adjacent.f90 const.f90
-RK.o		: RK.f90 mpi.f90 adjust.f90 img_vor.f90 \
+RK.o		: RK.f90 fmm_nodes.f90 mpi.f90 adjust.f90 img_vor.f90 \
 		translate.f90 tt_nn.f90 func.f90 const.f90 profiles.f90 
 translate.o	: translate.f90 const.f90
 tt_nn.o		: tt_nn.f90 const.f90
